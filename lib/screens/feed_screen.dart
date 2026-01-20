@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firestore_service.dart';
 import '../widgets/create_post_widget.dart';
 import '../widgets/post_card.dart';
+import '../widgets/stories_section.dart';
 
 class FeedScreen extends StatelessWidget {
   const FeedScreen({super.key});
@@ -12,13 +13,20 @@ class FeedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomScrollView(
       slivers: [
+        // Create Post Widget
         const SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: CreatePostWidget(),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        // Stories Section
+        const SliverToBoxAdapter(
+          child: StoriesSection(),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        // Posts Feed
         StreamBuilder<QuerySnapshot>(
           stream: context.read<FirestoreService>().getPosts(),
           builder: (context, snapshot) {

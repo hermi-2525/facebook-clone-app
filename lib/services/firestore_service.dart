@@ -124,6 +124,14 @@ class FirestoreService {
 
   // --- USERS & SEARCH ---
 
+  /// Get all users (for suggestions / People you may know)
+  Stream<QuerySnapshot> getAllUsers() {
+    return _firestore
+        .collection('users')
+        .limit(50)
+        .snapshots();
+  }
+
   Future<List<DocumentSnapshot>> searchUsers(String query) async {
     if (query.isEmpty) return [];
     // Simple startWith search
@@ -387,6 +395,90 @@ class FirestoreService {
     final query = await _firestore
         .collection('users')
         .where(FieldPath.documentId, whereIn: idsToFetch)
+        .get();
+    return query.docs;
+  }
+
+  // --- STORIES ---
+
+  /// Create a new story with an image
+  Future<void> createStory(dynamic imageFile) async {
+    if (_auth.currentUser == null) return;
+    final user = _auth.currentUser!;
+
+    String? imageUrl;
+    final path = 'story_images/${const Uuid().v4()}.jpg';
+
+    try {
+      if (imageFile is XFile) {
+        final bytes = await imageFile.readAsBytes();
+        await _supabase.storage
+            .from('facebook_images')
+            .uploadBinary(
+              path,
+              bytes,
+              fileOptions: const FileOptions(upsert: true),
+            );
+      } else if (imageFile is File) {
+        await _supabase.storage
+            .from('facebook_images')
+            .upload(
+              path,
+              imageFile,
+              fileOptions: const FileOptions(upsert: true),
+            );
+      }
+      imageUrl = _supabase.storage.from('facebook_images').getPublicUrl(path);
+    } catch (e) {
+      print("Story image upload failed: $e");
+      rethrow;
+    }
+
+    // Stories expire after 24 hours
+    final now = DateTime.now();
+    final expiresAt = now.add(const Duration(hours: 24));
+
+    await _firestore.collection('stories').add({
+      'userId': user.uid,
+      'userName': user.displayName ?? 'User',
+      'userImage': user.photoURL,
+      'imageUrl': imageUrl,
+      'createdAt': FieldValue.serverTimestamp(),
+      'expiresAt': expiresAt.millisecondsSinceEpoch,
+    });
+  }
+
+  /// Get all active stories (not expired)
+  Stream<QuerySnapshot> getStories() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _firestore
+        .collection('stories')
+        .where('expiresAt', isGreaterThan: now)
+        .orderBy('expiresAt', descending: false)
+        .snapshots();
+  }
+
+  /// Get current user's active story
+  Stream<QuerySnapshot> getMyStory() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return const Stream.empty();
+    
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _firestore
+        .collection('stories')
+        .where('userId', isEqualTo: uid)
+        .where('expiresAt', isGreaterThan: now)
+        .snapshots();
+  }
+
+  /// Get stories by a specific user
+  Future<List<DocumentSnapshot>> getUserStories(String userId) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final query = await _firestore
+        .collection('stories')
+        .where('userId', isEqualTo: userId)
+        .where('expiresAt', isGreaterThan: now)
+        .orderBy('expiresAt', descending: false)
         .get();
     return query.docs;
   }

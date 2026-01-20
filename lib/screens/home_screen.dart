@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import 'feed_screen.dart';
-import 'user_search_screen.dart';
+import 'friends_screen.dart';
 import 'chat_list_screen.dart';
 import 'profile_screen.dart';
 
@@ -13,59 +13,125 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
 
   final List<Widget> _screens = [
     const FeedScreen(),
-    const UserSearchScreen(),
+    const FriendsScreen(),
     const ChatListScreen(),
     const ProfileWrapper(),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _selectedIndex == 0
-          ? AppBar(
-              title: const Text(
-                'facebook',
-                style: TextStyle(
-                  color: Color(0xFF1877F2),
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -1.2,
-                ),
+      backgroundColor: const Color(0xFFF0F2F5),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Top Header Bar
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  // Facebook Logo
+                  const Text(
+                    'facebook',
+                    style: TextStyle(
+                      color: Color(0xFF1877F2),
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -1.2,
+                    ),
+                  ),
+                  const Spacer(),
+                  // Action Icons
+                  _buildIconButton(Icons.add_box_outlined, () {}),
+                  const SizedBox(width: 4),
+                  _buildIconButton(Icons.search, () {
+                    _tabController.animateTo(1);
+                  }),
+                  const SizedBox(width: 4),
+                  _buildIconButton(Icons.chat_bubble_outline, () {
+                    _tabController.animateTo(2);
+                  }),
+                ],
               ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: () {
-                    setState(() => _selectedIndex = 1);
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.logout),
-                  onPressed: () => context.read<AuthService>().signOut(),
-                ),
-              ],
-            )
-          : null, // Hide AppBar for other tabs as they might have their own
-      body: IndexedStack(index: _selectedIndex, children: _screens),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        selectedItemColor: const Color(0xFF1877F2),
-        unselectedItemColor: Colors.grey,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Friends'),
-          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble), label: 'Chat'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-        ],
+            ),
+            // Tab Bar Navigation
+            Container(
+              color: Colors.white,
+              child: TabBar(
+                controller: _tabController,
+                indicatorColor: const Color(0xFF1877F2),
+                indicatorWeight: 3,
+                labelColor: const Color(0xFF1877F2),
+                unselectedLabelColor: Colors.grey[600],
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.grey[300],
+                tabs: [
+                  _buildTab(Icons.home, Icons.home_outlined, 0),
+                  _buildTab(Icons.people, Icons.people_outline, 1),
+                  _buildTab(Icons.chat_bubble, Icons.chat_bubble_outline, 2),
+                  _buildTab(Icons.person, Icons.person_outline, 3),
+                ],
+              ),
+            ),
+            // Content
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: _screens,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIconButton(IconData icon, VoidCallback onPressed) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey[200],
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        icon: Icon(icon, size: 22),
+        color: Colors.black,
+        onPressed: onPressed,
+        constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+        padding: EdgeInsets.zero,
+      ),
+    );
+  }
+
+  Widget _buildTab(IconData selectedIcon, IconData unselectedIcon, int index) {
+    final isSelected = _tabController.index == index;
+    return Tab(
+      icon: Icon(
+        isSelected ? selectedIcon : unselectedIcon,
+        size: 28,
       ),
     );
   }
